@@ -33,4 +33,4 @@ benchmarks (the tool is removed), and otherwise run the loop in a container that
 network, never on a main account. Other flags: `--protect FILE` (existing regular file the model may not change;
 every file the checker reads must be protected or live outside the workspace), `--api-key-env NAME` (this variable is
 removed from the environment of commands the model starts) and `--prompt FILE` (must not be inside `--workdir`).
-The checker's first word is resolved outside the workspace at startup. See `README.md` for the full list.
+The checker's first word is resolved outside the workspace at startup. See `docs/security.md` for the full list.

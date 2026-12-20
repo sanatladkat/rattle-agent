@@ -2,3 +2,4 @@ skills-cache/
 __pycache__/
 _work/
 benchmark/results/
+benchmark/prompts/pack-plus-mistakes.generated.md
