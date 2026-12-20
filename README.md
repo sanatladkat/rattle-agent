@@ -29,9 +29,25 @@ Most coding harnesses read an `AGENTS.md` in the project root: copy `skills-cach
 x86-64 Linux, Bash 4.4+, Rust (musl target), Bazel. Bootstrapping the compiler takes 4-6 hours on 12 cores with
 32 GiB RAM. Run model-written code in a sandbox: Rattle is not security audited.
 
-## Next (not built yet)
+## Slice 2: checker-gated agent loop
 
-Slice 2: a small model-agnostic CLI loop (any OpenAI-compatible endpoint) that runs the checker and feeds errors back.
+A small loop, standard library only, for any OpenAI-compatible endpoint with tool calling
+(Ollama `http://localhost:11434/v1`, llama.cpp server, vLLM, LM Studio, or a hosted API).
+The model gets `read_file`, `write_file`, `run`, `check` and `finish`. It cannot declare itself done:
+on `finish` the loop runs your checker itself and accepts only if it exits 0 and no `--protect`ed
+spec file changed. Otherwise the checker output goes back to the model.
+
+```sh
+python scripts/sync_skills.py --out skills-cache
+export PYTHONPATH=src
+python -m rattle_agent --workdir ~/proofs/demo --check "antt check src" \
+  --protect src/Spec.antt --task "Prove every theorem in src/Proofs.antt" \
+  --base-url http://localhost:11434/v1 --model qwen2.5-coder:32b
+```
+
+Settings can also come from `RATTLE_AGENT_BASE_URL`, `RATTLE_AGENT_MODEL` and `RATTLE_AGENT_API_KEY`.
+For Rattle crates use `--check "bazel build //PKG:NAME"`. The `run` tool executes model-chosen shell
+commands, so use a container or WSL, never your main account.
 
 ## Tests
 
