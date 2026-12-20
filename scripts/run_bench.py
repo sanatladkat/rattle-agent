@@ -25,6 +25,7 @@ TASKS_DIR = ROOT / "benchmark" / "tasks"
 RESULTS_DIR = ROOT / "benchmark" / "results"
 DEFAULT_PROMPT = ROOT / "skills-cache" / "prompt" / "all.md"
 MAX_DIFF_BYTES = 200_000
+MAX_FINAL_FILES_BYTES = 256_000       # verbatim copy of the model-writable files kept in the attempt record
 
 
 def sha256_text(path) -> str:
@@ -76,6 +77,31 @@ def final_diff(task_dir: pathlib.Path, work: pathlib.Path, antt_lib: str) -> str
             out += difflib.unified_diff(ta.splitlines(True), tb.splitlines(True), f"a/{rel}", f"b/{rel}")
     text = "".join(out)
     return text if len(text) <= MAX_DIFF_BYTES else text[:MAX_DIFF_BYTES] + "\n[diff truncated]\n"
+
+
+def final_files(work: pathlib.Path) -> dict:
+    """The files a model may write (src/Proofs.antt, src/Proofs/**) verbatim, so an attempt can be re-scored exactly.
+
+    {"files": {rel: text}, "truncated": bool}; truncated when the size cap was hit or a file was not valid UTF-8.
+    """
+    out, total, truncated = {}, 0, False
+    for p in sorted(work.rglob("*")):
+        if not p.is_file() or p.is_symlink():
+            continue
+        rel = p.relative_to(work).as_posix()
+        if rel != "src/Proofs.antt" and not (rel.startswith("src/Proofs/") and rel.endswith(".antt")):
+            continue
+        try:
+            text = p.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            truncated = True
+            continue
+        if total + len(text) > MAX_FINAL_FILES_BYTES:
+            truncated = True
+            continue
+        total += len(text)
+        out[rel] = text
+    return {"files": out, "truncated": truncated}
 
 
 def kill_tree(proc):
@@ -150,6 +176,7 @@ def run_attempt(a, task_id, n, run_dir, antt, antt_lib, prompt_sha, deadline):
         result = next((r for r in recs if r.get("type") == "result"), None)
         usage = [r.get("prompt_tokens") for r in recs if r.get("type") == "usage"]
         diff = final_diff(task_dir, work, antt_lib)
+        finals = final_files(work)
         try:
             verdict = score.score(task_dir, work, antt, antt_lib, a.sandbox, a.score_timeout, a.docker_image,
                                   max([u for u in usage if isinstance(u, int)], default=None))
@@ -157,18 +184,22 @@ def run_attempt(a, task_id, n, run_dir, antt, antt_lib, prompt_sha, deadline):
             verdict = {"task": task_id, "passed": False, "reasons": [f"scorer error: {e}"], "sandbox": a.sandbox,
                        "checker_exit": None, "scorer_error": True}
     status = "timeout" if timed_out else (result["status"] if result else f"agent_exit_{rc}")
-    invalid = status == "invalid"
-    rec.update(status=status, invalid=invalid, passed=bool(verdict["passed"]) and not invalid,
-               turns=(result or {}).get("turns"), prompt_tokens=usage, seconds=round(time.monotonic() - t0, 1),
+    turns_done = (result or {}).get("turns")
+    no_usage = any(not isinstance(u, int) for u in usage) if usage else bool(turns_done)
+    # without usage.prompt_tokens the INVALID check cannot run: with --ctx set that is not a valid measurement
+    invalid = status == "invalid" or bool(a.ctx and no_usage)
+    rec.update(status=status, invalid=invalid, no_usage=no_usage, retries=(result or {}).get("retries", 0), passed=bool(verdict["passed"]) and not invalid,
+               turns=turns_done, prompt_tokens=usage, seconds=round(time.monotonic() - t0, 1),
                verdict=verdict, scorer_error=bool(verdict.get("scorer_error")))
     header = {"type": "header", "run_id": run_dir.name, "task": task_id, "attempt": n, "model": a.model,
               "base_url": clean_url(a.base_url), "ctx": a.ctx, "settings": {
                   "max_turns": a.max_turns, "attempt_timeout": a.attempt_timeout, "step_timeout": a.step_timeout,
-                  "no_run": True, "temperature": 0.2, "sandbox": a.sandbox},
+                  "no_run": True, "temperature": 0.2, "sandbox": a.sandbox,
+                  "reasoning_effort": os.environ.get("RATTLE_REASONING_EFFORT") or None},
               "prompt_file": str(a.prompt.name), "prompt_sha256": prompt_sha,
               "task_sha256": sha256_text(task_dir / "task.txt"), "agent_exit": rc, "agent_output_tail": tail}
     with open(run_dir / f"{task_id}.{n}.jsonl", "w", encoding="utf-8") as f:
-        for r in [header, *recs, {"type": "diff", "diff": diff},
+        for r in [header, *recs, {"type": "diff", "diff": diff}, {"type": "final_files", **finals},
                   {"type": "attempt", **{k: v for k, v in rec.items() if k != "verdict"}},
                   {"type": "verdict", "verdict": verdict}]:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
@@ -184,6 +215,8 @@ def summarize(attempts, skipped, args, run_id, stopped):
         valid = [r for r in rs if not r["invalid"] and not r["scorer_error"]]
         tasks[t] = {"tier": rs[0]["tier"], "attempts": len(rs), "invalid": sum(r["invalid"] for r in rs),
                     "timeouts": sum(r["status"] == "timeout" for r in rs),
+                    "no_usage": sum(r.get("no_usage", False) for r in rs),
+                    "retries": sum(r.get("retries", 0) for r in rs),
                     "scorer_errors": sum(r["scorer_error"] for r in rs),
                     "valid": len(valid), "passed": sum(r["passed"] for r in valid)}
     valid_total = sum(v["valid"] for v in tasks.values())
@@ -192,6 +225,8 @@ def summarize(attempts, skipped, args, run_id, stopped):
          "attempts_skipped_for_budget": skipped, "stopped": stopped, "valid": valid_total, "passed": passed_total,
          "invalid": sum(v["invalid"] for v in tasks.values()),
          "timeouts": sum(v["timeouts"] for v in tasks.values()),
+         "no_usage": sum(v["no_usage"] for v in tasks.values()),
+         "retries": sum(v["retries"] for v in tasks.values()),
          "scorer_errors": sum(v["scorer_errors"] for v in tasks.values()), "tasks": tasks}
     if passed_total == 0:
         s["note"] = ("nothing passed: this is inconclusive on its own; check invalid, timeouts, scorer_errors and the "

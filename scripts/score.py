@@ -22,9 +22,13 @@ MAX_WALK = 5000
 PLACEHOLDER = "@ANTT_LIB@"
 DEFAULT_WSL_ANTT = "/home/sanat/work/rattle/antt/target/release/antt"
 
-# Words that must not appear (outside comments and quoted text) in anything the model wrote.
-FORBIDDEN_WORDS = ("axiom", "postulate", "sorry", "admit", "admitted", "trustme", "unsafe")
+# Belt and braces: the checker itself refuses axioms and holes. The scan looks at code only (no comments or quoted
+# text) and flags the keywords where a declaration starts (line start, after optional `pub`/`unsafe`), so a proof
+# that merely uses a name like `Axiom`, `admit` or `trustme` is not rejected. `sorry` is flagged anywhere as a whole word.
+DECL_KEYWORDS = ("axiom", "postulate", "unsafe")
+FORBIDDEN_WORDS = ("sorry",)
 FORBIDDEN_SUBSTR = ("Prim.Axiom", "{!", "!}")
+_DECL = re.compile(r"(?m)^[ \t]*(?:(?:pub|unsafe)[ \t]+)*(" + "|".join(DECL_KEYWORDS) + r")(?![\w'-])")
 _HOLE = re.compile(r"(?<![\w'])\?[\w'-]*")
 
 
@@ -79,8 +83,10 @@ def scan_source(name: str, text: str) -> list[str]:
     reasons = []
     if _HOLE.search(code):
         reasons.append(f"{name}: contains a hole (`?`)")
+    for m in _DECL.finditer(code):
+        reasons.append(f"{name}: contains forbidden declaration `{m.group(1)}`")
     for w in FORBIDDEN_WORDS:
-        if re.search(r"(?<![\w'-])" + re.escape(w) + r"(?![\w'-])", code, re.I):
+        if re.search(r"(?<![\w'-])" + re.escape(w) + r"(?![\w'-])", code):
             reasons.append(f"{name}: contains forbidden word `{w}`")
     for s in FORBIDDEN_SUBSTR:
         if s in code:

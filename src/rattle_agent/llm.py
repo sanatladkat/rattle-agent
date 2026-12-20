@@ -2,7 +2,9 @@ import json, os, urllib.request, urllib.error
 
 
 class LLMError(Exception):
-    pass
+    def __init__(self, message, status=None):
+        super().__init__(message)
+        self.status = status        # HTTP status code when the server answered with one, else None
 
 
 def chat(base_url: str, api_key: str, model: str, messages: list, tools: list, timeout: float = 600) -> dict:
@@ -21,7 +23,7 @@ def chat(base_url: str, api_key: str, model: str, messages: list, tools: list, t
         with urllib.request.urlopen(req, timeout=timeout) as r:
             data = json.load(r)
     except urllib.error.HTTPError as e:
-        raise LLMError(f"HTTP {e.code}: {e.read()[:500].decode(errors='replace')}") from e
+        raise LLMError(f"HTTP {e.code}: {e.read()[:500].decode(errors='replace')}", e.code) from e
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as e:
         raise LLMError(str(e)) from e
     try:

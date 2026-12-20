@@ -121,9 +121,13 @@ python scripts/score.py --task benchmark/tasks/t05 --workspace DIR [--antt PATH]
 ```
 
 It copies the task's pristine project to a fresh directory and overlays only `src/Proofs.antt` and `src/Proofs/**/*.antt`
-from the workspace (helper modules go under `src/Proofs/` and are declared with `pub mod` in `Proofs.antt`). It rejects symlinks, special files, oversize files, and any change to
-`antt-project.json`, `src/Lib.antt`, `src/Defs.antt` or `src/Spec.antt`. It scans the model's files for holes,
-`axiom`, `postulate`, `sorry` and similar words, then runs `antt check --no-cache src` (never `--allow-holes`). The
+from the workspace (helper modules go under `src/Proofs/` and are declared with `pub mod` in `Proofs.antt`). It rejects symlinks, special files and oversize files. The protected files (`antt-project.json`,
+`src/Lib.antt`, `src/Defs.antt`, `src/Spec.antt`) always come from the pristine copy, never from the workspace; a
+workspace copy that differs from the pristine one fails the attempt ("protected file ... was modified"), except that
+the order of the `mounts` entries and the library path inside them are ignored for `antt-project.json` (the runner
+writes the real library path there). It scans the model's files for holes, `?` placeholders, `{! !}`, `Prim.Axiom`,
+`sorry`, and the declaration keywords `axiom`, `postulate` and `unsafe` at the start of a declaration (a proof that
+only uses a name such as `Axiom` or `admit` is not rejected; the checker itself refuses real axioms), then runs `antt check --no-cache src` (never `--allow-holes`). The
 pristine `Spec.antt` imports the model's `thm` and restates the theorem, so a weakened or renamed statement does not
 type-check. The verdict is JSON: `task`, `passed`, `reasons`, `sandbox`, `checker_exit`. Exit status: 0 passed,
 1 failed, 2 the scorer could not run. The checker location comes from `--antt` or `ANTT_BIN` (its library from
@@ -149,7 +153,25 @@ run round-robin over the tasks, so a budget stop leaves an even sample; the run 
 
 **INVALID.** If any turn's prompt reaches 90% of `--ctx`, the server may have cut the prompt, so the attempt tells you
 nothing about the model. It is stopped, marked INVALID, and counted neither as a pass nor as a fail. Without `--ctx`
-no attempt can be marked INVALID, so pass the real context size of your server.
+no attempt can be marked INVALID, so pass the real context size of your server. With `--ctx` set, an attempt in which
+the server returned no `usage.prompt_tokens` for a turn is INVALID too (the 90% check could not run), and so is an HTTP
+400 answer that mentions context, length or "too long". Every attempt record carries `no_usage` (true when usage was
+missing) and the summary counts them.
+
+**Server errors.** A malformed generation can make the server answer HTTP 500 (for example Ollama's `XML syntax error`
+on a broken tool call). On 500, 502, 503 or 504 the loop repeats the same turn (nothing is appended), at most twice per
+turn and six times per attempt, with a 1 s then 2 s pause; retries do not count as turns. Other errors (4xx, refused
+connection, timeout) end the attempt as `llm_failed`. The number of retries is in the transcript (`retry` records, the
+`retries` field of `usage` and `result` records) and in each attempt record and the summary.
+
+Transcripts keep every extra field the server returns on an assistant message (`reasoning_content`, `reasoning`, ...);
+only `role`, `content` and `tool_calls` are sent back to the server. The attempt also stores `final_files` (the
+model-writable files verbatim, size-capped) so it can be re-scored exactly.
+
+**Summaries and re-scoring.** `python scripts/summarize.py DIR...` prints a markdown table per results directory and
+overall (pass rate with a Wilson 95% interval, by task and tier). `python scripts/rescore.py DIR --antt A --antt-lib L
+--sandbox docker` rebuilds each finished attempt's workspace (from `final_files`, else from the recorded diff), runs
+the authoritative scorer on it and writes `rescore.json` with any disagreement against the recorded verdict.
 
 **Reading results.** A run where nothing passed is inconclusive on its own: look at the invalid, timeout and scorer
 error counts and read a few transcripts first (a prompt that does not fit, a server that stalls, or a wrong checker path
@@ -168,4 +190,4 @@ root, all capabilities dropped, and only the project, the `antt` binary and the 
 library must be a dereferenced copy (`cp -rL`, symlinks would dangle in the container) and the image only needs a
 recent glibc (`python:3.12-slim` works). Example: `python scripts/score.py --task benchmark/tasks/t01 --workspace DIR
 --antt /path/antt --antt-lib /path/lib-copy --sandbox docker`. Set `RATTLE_REASONING_EFFORT=none` to switch thinking
-off on servers that support it (the setting is not recorded in transcripts, so note it in the run id).
+off on servers that support it (the value is recorded in the transcript header as `settings.reasoning_effort`, null when unset).

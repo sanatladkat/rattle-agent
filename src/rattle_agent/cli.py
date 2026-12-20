@@ -60,18 +60,26 @@ def main(argv=None) -> int:
         if tf:
             tf.write(json.dumps(rec, ensure_ascii=False) + "\n")
             tf.flush()
+    seen_retries = [0]
+
+    def on_retry(turn, retry, error):
+        seen_retries[0] = retry
+        emit({"type": "retry", "turn": turn, "retry": retry, "error": error[:500]})
     try:
         res = run_agent(ws, prompt, task, base_url=a.base_url, api_key=os.environ.get(a.api_key_env, "none"),
                         model=a.model, max_turns=a.max_turns, log=lambda s: print(s, file=sys.stderr), ctx=a.ctx,
                         on_message=lambda m: emit({"type": "message", "message": m}),
                         on_usage=lambda turn, u: emit({"type": "usage", "turn": turn, "usage": u,
-                                                       "prompt_tokens": u.get("prompt_tokens")}))
+                                                       "prompt_tokens": u.get("prompt_tokens"),
+                                                       "retries": seen_retries[0]}),
+                        on_retry=on_retry)
         emit({"type": "result", "status": res.status.value, "turns": res.turns, "last_check_rc": res.last_check_rc,
-              "detail": res.detail, "prompt_tokens": res.prompt_tokens})
+              "detail": res.detail, "prompt_tokens": res.prompt_tokens, "retries": res.retries})
     finally:
         if tf:
             tf.close()
-    print(f"{res.status.value} after {res.turns} turns; last checker exit: {res.last_check_rc}. {res.detail}")
+    print(f"{res.status.value} after {res.turns} turns; last checker exit: {res.last_check_rc}. {res.detail}"
+          + (f" ({res.retries} request retries)" if res.retries else ""))
     return 0 if res.status is Status.DONE else 1
 
 
