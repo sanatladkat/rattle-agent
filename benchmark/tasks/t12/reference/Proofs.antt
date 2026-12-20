@@ -1,0 +1,23 @@
+from Prim.Native.Nat use ℕ
+from std.List use List, [], ◌∷◌
+from std.Path use refl, ap, ◌≡◌
+from bench.Defs use app, rev, revOnto, rev2
+
+app-nil : (xs : List ℕ) → app xs [] ≡ xs
+unfolding app
+app-nil [] = refl
+app-nil (x ∷ xs) = ap (λ r. x ∷ r) (app-nil xs)
+
+app-assoc : (xs ys zs : List ℕ) → app (app xs ys) zs ≡ app xs (app ys zs)
+unfolding app
+app-assoc [] ys zs = refl
+app-assoc (x ∷ xs) ys zs = ap (λ r. x ∷ r) (app-assoc xs ys zs)
+
+revOnto-rev : (xs acc : List ℕ) → revOnto xs acc ≡ app (rev xs) acc
+unfolding revOnto rev app
+revOnto-rev [] acc = refl
+revOnto-rev (x ∷ xs) acc = rw (revOnto-rev xs (x ∷ acc), app-assoc (rev xs) [ x ] acc) refl
+
+pub thm : (xs : List ℕ) → rev2 xs ≡ rev xs
+unfolding rev2
+thm xs = rw (revOnto-rev xs []) (app-nil (rev xs))

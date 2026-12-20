@@ -1,0 +1,6 @@
+from std.Bool use Bool
+from std.Path use ◌≡◌
+from bench.Defs use both
+
+pub thm : (a b : Bool) → both a b ≡ both b a
+thm a b = ?todo

@@ -1,0 +1,8 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌*◌
+from std.Path use refl, ◌≡◌
+from bench.Defs use sumTo
+
+pub thm : (n : ℕ) → 2 * sumTo n ≡ n * suc n
+unfolding sumTo
+thm zero = refl
+thm (suc n) = grind (thm n)

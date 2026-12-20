@@ -1,0 +1,6 @@
+from Prim.Native.Nat use ℕ, suc, ◌*◌
+from std.Path use ◌≡◌
+from bench.Defs use sumTo
+
+pub thm : (n : ℕ) → 2 * sumTo n ≡ n * suc n
+thm n = ?todo

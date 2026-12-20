@@ -1,0 +1,9 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from std.Bool use Bool
+from std.List use List, ◌++◌
+from std.Path use ◌≡◌
+from bench.Defs use countIf
+from bench.Proofs use thm
+
+pub statement : (p : ℕ → Bool) (xs ys : List ℕ) → countIf p (xs ++ ys) ≡ countIf p xs + countIf p ys
+statement = thm

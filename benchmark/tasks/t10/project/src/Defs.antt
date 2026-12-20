@@ -1,0 +1,19 @@
+from Prim.Native.Nat use ℕ
+from std.Bool use cond
+from native.Bool use eqb
+
+pub data Opt : Type 0 where
+  none : Opt
+  some : ℕ → Opt
+
+pub data Assoc : Type 0 where
+  nilA : Assoc
+  consA : ℕ → ℕ → Assoc → Assoc
+
+unfoldable pub get : ℕ → Assoc → Opt
+get k nilA = none
+get k (consA j v m) = cond (eqb k j) (some v) (get k m)
+
+unfoldable pub del : ℕ → Assoc → Assoc
+del k nilA = nilA
+del k (consA j v m) = cond (eqb k j) (del k m) (consA j v (del k m))

@@ -1,0 +1,6 @@
+from std.Bool use Bool
+from std.Path use ◌≡◌
+from bench.Defs use flip
+
+pub thm : (b : Bool) → flip (flip b) ≡ b
+thm b = ?todo

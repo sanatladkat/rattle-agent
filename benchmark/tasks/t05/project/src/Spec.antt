@@ -1,0 +1,7 @@
+from Prim.Native.Nat use ℕ, suc, ◌*◌
+from std.Path use ◌≡◌
+from bench.Defs use sumTo
+from bench.Proofs use thm
+
+pub statement : (n : ℕ) → 2 * sumTo n ≡ n * suc n
+statement = thm

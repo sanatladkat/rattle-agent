@@ -1,0 +1,10 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+
+pub data Pt : Type 0 where
+  mk : ℕ → ℕ → Pt
+
+unfoldable pub swap : Pt → Pt
+swap (mk a b) = mk b a
+
+unfoldable pub sumPt : Pt → ℕ
+sumPt (mk a b) = a + b

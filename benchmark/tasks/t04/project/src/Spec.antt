@@ -1,0 +1,6 @@
+from std.Path use ◌≡◌
+from bench.Defs use Pt, swap, sumPt
+from bench.Proofs use thm
+
+pub statement : (p : Pt) → sumPt (swap p) ≡ sumPt p
+statement = thm

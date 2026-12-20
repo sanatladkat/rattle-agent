@@ -1,0 +1,4 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌
+
+unfoldable pub sumTo : ℕ → ℕ
+sumTo = elim [ zero ↦ 0 | suc (n → ih) ↦ ih + suc n ]

@@ -1,0 +1,7 @@
+from Prim.Native.Nat use ℕ
+from std.Path use ◌≡◌
+from bench.Defs use Opt, getOr, mapOpt
+from bench.Proofs use thm
+
+pub statement : (f : ℕ → ℕ) (d : ℕ) (o : Opt) → getOr (f d) (mapOpt f o) ≡ f (getOr d o)
+statement = thm

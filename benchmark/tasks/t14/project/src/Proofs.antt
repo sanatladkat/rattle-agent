@@ -1,0 +1,7 @@
+from Prim.Native.Nat use ℕ
+from std.List use List
+from std.Path use ◌≡◌
+from bench.Defs use len, isort
+
+pub thm : (xs : List ℕ) → len (isort xs) ≡ len xs
+thm xs = ?todo

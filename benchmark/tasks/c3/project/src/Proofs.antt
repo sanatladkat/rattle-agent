@@ -1,0 +1,6 @@
+from Prim.Native.Nat use ℕ, suc
+from std.Path use ◌≡◌
+from bench.Defs use twice
+
+pub thm : (n : ℕ) → twice (suc n) ≡ suc (suc (twice n))
+thm n = ?todo

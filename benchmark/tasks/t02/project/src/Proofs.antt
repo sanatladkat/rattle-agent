@@ -1,0 +1,6 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from std.Path use ◌≡◌
+from bench.Defs use triple
+
+pub thm : (n m : ℕ) → triple (n + m) ≡ triple n + triple m
+thm n m = ?todo

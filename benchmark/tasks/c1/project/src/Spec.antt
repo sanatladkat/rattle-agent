@@ -1,0 +1,8 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from std.List use [], ◌∷◌
+from std.Path use ◌≡◌
+from bench.Defs use total
+from bench.Proofs use thm
+
+pub statement : (x y z : ℕ) → total [ x, y, z ] ≡ x + y + z
+statement = thm

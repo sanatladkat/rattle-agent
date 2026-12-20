@@ -1,0 +1,13 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from std.List use List, [], ◌∷◌
+
+unfoldable pub total : List ℕ → ℕ
+total [] = 0
+total (x ∷ xs) = x + total xs
+
+unfoldable pub dbl : ℕ → ℕ
+dbl n = n + n
+
+unfoldable pub mapl : (ℕ → ℕ) → List ℕ → List ℕ
+mapl f [] = []
+mapl f (x ∷ xs) = f x ∷ mapl f xs

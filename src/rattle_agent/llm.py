@@ -6,7 +6,7 @@ class LLMError(Exception):
 
 
 def chat(base_url: str, api_key: str, model: str, messages: list, tools: list, timeout: float = 600) -> dict:
-    """One chat-completions call. Returns the assistant message dict."""
+    """One chat-completions call. Returns the assistant message dict, plus a `usage` key (the server's token counts)."""
     body = json.dumps({"model": model, "messages": messages, "tools": tools, "temperature": 0.2}).encode()
     req = urllib.request.Request(
         base_url.rstrip("/") + "/chat/completions",
@@ -21,6 +21,9 @@ def chat(base_url: str, api_key: str, model: str, messages: list, tools: list, t
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as e:
         raise LLMError(str(e)) from e
     try:
-        return data["choices"][0]["message"]
-    except (KeyError, IndexError, TypeError) as e:
+        msg = dict(data["choices"][0]["message"])
+    except (KeyError, IndexError, TypeError, ValueError) as e:
         raise LLMError(f"unexpected response shape: {str(data)[:300]}") from e
+    usage = data.get("usage") if isinstance(data, dict) else None
+    msg["usage"] = usage if isinstance(usage, dict) else {}     # the server's own count, never the model's text
+    return msg

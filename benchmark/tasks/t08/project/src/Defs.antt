@@ -1,0 +1,5 @@
+from Prim.Native.Nat use ℕ, zero, suc
+from std.Bool use Bool, true, false, cond
+
+unfoldable pub evenb : ℕ → Bool
+evenb = elim [ zero ↦ true | suc (n → ih) ↦ cond ih false true ]

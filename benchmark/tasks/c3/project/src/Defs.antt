@@ -1,0 +1,4 @@
+from Prim.Native.Nat use ℕ, zero, suc
+
+unfoldable pub twice : ℕ → ℕ
+twice = elim [ zero ↦ 0 | suc (n → ih) ↦ suc (suc ih) ]

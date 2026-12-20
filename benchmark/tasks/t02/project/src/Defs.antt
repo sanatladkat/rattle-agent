@@ -1,0 +1,4 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+
+unfoldable pub triple : ℕ → ℕ
+triple n = n + n + n

@@ -1,0 +1,16 @@
+from Prim.Native.Nat use ℕ, suc
+from std.Bool use cond
+from std.List use List, [], ◌∷◌
+from native.Bool use leb
+
+unfoldable pub len : List ℕ → ℕ
+len [] = 0
+len (x ∷ xs) = suc (len xs)
+
+unfoldable pub ins : ℕ → List ℕ → List ℕ
+ins x [] = [ x ]
+ins x (y ∷ ys) = cond (leb x y) (x ∷ y ∷ ys) (y ∷ ins x ys)
+
+unfoldable pub isort : List ℕ → List ℕ
+isort [] = []
+isort (x ∷ xs) = ins x (isort xs)

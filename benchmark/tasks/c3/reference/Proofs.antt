@@ -1,0 +1,7 @@
+from Prim.Native.Nat use ℕ, suc
+from std.Path use refl, ◌≡◌
+from bench.Defs use twice
+
+pub thm : (n : ℕ) → twice (suc n) ≡ suc (suc (twice n))
+unfolding twice
+thm n = refl

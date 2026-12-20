@@ -1,0 +1,13 @@
+from Prim.Native.Nat use ℕ
+
+pub data Opt : Type 0 where
+  none : Opt
+  some : ℕ → Opt
+
+unfoldable pub getOr : ℕ → Opt → ℕ
+getOr d none = d
+getOr d (some x) = x
+
+unfoldable pub mapOpt : (ℕ → ℕ) → Opt → Opt
+mapOpt f none = none
+mapOpt f (some x) = some (f x)

@@ -1,0 +1,7 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from std.List use List
+from std.Path use ◌≡◌
+from bench.Defs use total, dbl, mapl
+
+pub thm : (xs : List ℕ) → total (mapl dbl xs) ≡ total xs + total xs
+thm xs = ?todo

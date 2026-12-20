@@ -1,0 +1,5 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from std.List use List, [], ◌∷◌
+
+unfoldable pub total : List ℕ → ℕ
+total = elim [ [] ↦ 0 | x ∷ (r → ih) ↦ x + ih ]

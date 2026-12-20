@@ -1,0 +1,8 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from std.List use List
+from std.Path use ◌≡◌
+from bench.Defs use total, dbl, mapl
+from bench.Proofs use thm
+
+pub statement : (xs : List ℕ) → total (mapl dbl xs) ≡ total xs + total xs
+statement = thm

@@ -1,0 +1,9 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌*◌
+from std.Path use sym, ◌≡◌
+from native.Nat use mul_assoc
+from bench.Defs use pw
+
+pub thm : (b m n : ℕ) → pw b (m + n) ≡ pw b m * pw b n
+unfolding pw
+thm b zero n = grind
+thm b (suc m) n = let e : suc m + n ≡ suc (m + n) = omega in rw (e, thm b m n) (sym (mul_assoc b (pw b m) (pw b n)))

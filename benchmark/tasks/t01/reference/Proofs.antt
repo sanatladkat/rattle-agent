@@ -1,0 +1,10 @@
+from std.Bool use Bool, true, false
+from std.Path use refl, ◌≡◌
+from bench.Defs use both
+
+pub thm : (a b : Bool) → both a b ≡ both b a
+unfolding both
+thm true true = refl
+thm true false = refl
+thm false true = refl
+thm false false = refl

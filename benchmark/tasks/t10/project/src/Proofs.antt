@@ -1,0 +1,6 @@
+from Prim.Native.Nat use ℕ
+from std.Path use ◌≡◌
+from bench.Defs use Opt, none, some, Assoc, nilA, consA, get, del
+
+pub thm : (k : ℕ) (m : Assoc) → get k (del k m) ≡ none
+thm k m = ?todo

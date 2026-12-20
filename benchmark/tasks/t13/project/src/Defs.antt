@@ -1,0 +1,22 @@
+from Prim.Native.Nat use ℕ
+from std.List use List, [], ◌∷◌
+
+unfoldable pub app : List ℕ → List ℕ → List ℕ
+app [] ys = ys
+app (x ∷ xs) ys = x ∷ app xs ys
+
+unfoldable pub rev : List ℕ → List ℕ
+rev [] = []
+rev (x ∷ xs) = app (rev xs) [ x ]
+
+pub data Tree : Type 0 where
+  leaf : Tree
+  node : Tree → ℕ → Tree → Tree
+
+unfoldable pub flat : Tree → List ℕ
+flat leaf = []
+flat (node l x r) = app (flat l) (x ∷ flat r)
+
+unfoldable pub mirror : Tree → Tree
+mirror leaf = leaf
+mirror (node l x r) = node (mirror r) x (mirror l)

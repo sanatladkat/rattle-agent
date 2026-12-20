@@ -1,0 +1,4 @@
+from std.Bool use Bool, true, false
+
+unfoldable pub flip : Bool → Bool
+flip = elim [ true ↦ false | false ↦ true ]

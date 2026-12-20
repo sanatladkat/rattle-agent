@@ -1,0 +1,10 @@
+from Prim.Native.Nat use ℕ, suc
+from std.List use List, [], ◌∷◌
+
+unfoldable pub len : List ℕ → ℕ
+len [] = 0
+len (x ∷ xs) = suc (len xs)
+
+unfoldable pub mapl : (ℕ → ℕ) → List ℕ → List ℕ
+mapl f [] = []
+mapl f (x ∷ xs) = f x ∷ mapl f xs

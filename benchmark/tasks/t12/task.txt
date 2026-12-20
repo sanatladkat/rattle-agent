@@ -1,0 +1,15 @@
+Task t12: prove the theorem `thm` in src/Proofs.antt.
+
+The file src/Proofs.antt contains the statement of `thm` and a hole (`?todo`). Replace the hole with a complete
+proof. You may add helper lemmas and helper definitions above `thm` in src/Proofs.antt.
+
+Rules:
+- Do not edit these protected files: antt-project.json, src/Lib.antt, src/Defs.antt, src/Spec.antt.
+  src/Defs.antt holds the definitions the statement is about; src/Spec.antt restates the theorem and checks that
+  `thm` proves exactly that statement.
+- Keep `thm` public (`pub thm`) with the statement as given. A weaker or different statement is rejected.
+- No holes, no `axiom`, no `postulate`, no `sorry`.
+- Your result is scored by running the checker on a fresh copy of the project with only your src/Proofs.antt.
+
+Checker command (run in the project root): antt check src
+It must exit 0. Finish only after it does.

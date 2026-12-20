@@ -1,0 +1,4 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌*◌
+
+unfoldable pub pw : ℕ → ℕ → ℕ
+pw b = elim [ zero ↦ 1 | suc (e → ih) ↦ b * ih ]

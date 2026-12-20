@@ -1,0 +1,5 @@
+{
+  "name": "bench",
+  "mounts": {"std": "@ANTT_LIB@", "native": "@ANTT_LIB@/native"},
+  "native-extensions": ["nat"]
+}

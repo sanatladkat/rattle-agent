@@ -1,0 +1,6 @@
+from std.Path use ◌≡◌
+from bench.Defs use Pt, mk, swap, sumPt
+
+pub thm : (p : Pt) → sumPt (swap p) ≡ sumPt p
+unfolding swap sumPt
+thm (mk a b) = omega

@@ -1,0 +1,7 @@
+from Prim.Native.Nat use ℕ
+from std.List use List
+from std.Path use ◌≡◌
+from bench.Defs use rev, rev2
+
+pub thm : (xs : List ℕ) → rev2 xs ≡ rev xs
+thm xs = ?todo

@@ -1,0 +1,9 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from std.List use List, [], ◌∷◌
+from std.Path use refl, ◌≡◌
+from bench.Defs use total, dbl, mapl
+
+pub thm : (xs : List ℕ) → total (mapl dbl xs) ≡ total xs + total xs
+unfolding total mapl dbl
+thm [] = refl
+thm (x ∷ xs) = omega (thm xs)

@@ -1,0 +1,4 @@
+from std.Bool use Bool, true, false
+
+unfoldable pub both : Bool → Bool → Bool
+both = elim [ true ↦ (λ b. b) | false ↦ (λ b. false) ]

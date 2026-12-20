@@ -1,0 +1,8 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from std.Bool use true
+from std.Path use ◌≡◌
+from bench.Defs use evenb
+from bench.Proofs use thm
+
+pub statement : (n : ℕ) → evenb (n + n) ≡ true
+statement = thm

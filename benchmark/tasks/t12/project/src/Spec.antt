@@ -1,0 +1,8 @@
+from Prim.Native.Nat use ℕ
+from std.List use List
+from std.Path use ◌≡◌
+from bench.Defs use rev, rev2
+from bench.Proofs use thm
+
+pub statement : (xs : List ℕ) → rev2 xs ≡ rev xs
+statement = thm

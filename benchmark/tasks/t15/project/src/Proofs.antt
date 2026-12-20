@@ -1,0 +1,6 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌*◌
+from std.Path use ◌≡◌
+from bench.Defs use pw
+
+pub thm : (b m n : ℕ) → pw b (m + n) ≡ pw b m * pw b n
+thm b m n = ?todo

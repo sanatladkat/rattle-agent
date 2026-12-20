@@ -1,0 +1,5 @@
+from std.Path use ◌≡◌
+from bench.Defs use Tree, leaf, node, app, rev, flat, mirror
+
+pub thm : (t : Tree) → flat (mirror t) ≡ rev (flat t)
+thm t = ?todo

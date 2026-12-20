@@ -1,0 +1,9 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌
+from std.Bool use true
+from std.Path use refl, ◌≡◌
+from bench.Defs use evenb
+
+pub thm : (n : ℕ) → evenb (n + n) ≡ true
+unfolding evenb
+thm zero = refl
+thm (suc n) = let e : suc n + suc n ≡ suc (suc (n + n)) = omega in rw (e, thm n) refl

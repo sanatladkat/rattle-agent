@@ -1,0 +1,7 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from std.Path use ◌≡◌
+from bench.Defs use triple
+from bench.Proofs use thm
+
+pub statement : (n m : ℕ) → triple (n + m) ≡ triple n + triple m
+statement = thm

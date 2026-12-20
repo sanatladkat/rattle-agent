@@ -1,0 +1,7 @@
+from Prim.Native.Nat use ℕ, suc
+from std.Bool use Bool, cond
+from std.List use List, [], ◌∷◌
+
+unfoldable pub countIf : (ℕ → Bool) → List ℕ → ℕ
+countIf p [] = 0
+countIf p (x ∷ xs) = cond (p x) (suc (countIf p xs)) (countIf p xs)

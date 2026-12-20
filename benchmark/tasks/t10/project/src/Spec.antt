@@ -1,0 +1,7 @@
+from Prim.Native.Nat use ℕ
+from std.Path use ◌≡◌
+from bench.Defs use none, Assoc, get, del
+from bench.Proofs use thm
+
+pub statement : (k : ℕ) (m : Assoc) → get k (del k m) ≡ none
+statement = thm

@@ -1,0 +1,9 @@
+from Prim.Native.Nat use ℕ, suc
+from std.List use List, [], ◌∷◌
+from std.Path use refl, ap, ◌≡◌
+from bench.Defs use len, mapl
+
+pub thm : (f : ℕ → ℕ) (xs : List ℕ) → len (mapl f xs) ≡ len xs
+unfolding len mapl
+thm f [] = refl
+thm f (x ∷ xs) = ap suc (thm f xs)

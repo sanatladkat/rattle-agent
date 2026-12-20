@@ -1,0 +1,17 @@
+from Prim.Native.Nat use ℕ
+from std.List use List, [], ◌∷◌
+
+unfoldable pub app : List ℕ → List ℕ → List ℕ
+app [] ys = ys
+app (x ∷ xs) ys = x ∷ app xs ys
+
+unfoldable pub rev : List ℕ → List ℕ
+rev [] = []
+rev (x ∷ xs) = app (rev xs) [ x ]
+
+unfoldable pub revOnto : List ℕ → List ℕ → List ℕ
+revOnto [] acc = acc
+revOnto (x ∷ xs) acc = revOnto xs (x ∷ acc)
+
+unfoldable pub rev2 : List ℕ → List ℕ
+rev2 xs = revOnto xs []

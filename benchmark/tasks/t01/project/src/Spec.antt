@@ -1,0 +1,7 @@
+from std.Bool use Bool
+from std.Path use ◌≡◌
+from bench.Defs use both
+from bench.Proofs use thm
+
+pub statement : (a b : Bool) → both a b ≡ both b a
+statement = thm

@@ -1,0 +1,14 @@
+from Prim.Native.Nat use ℕ, suc
+from std.List use List, [], ◌∷◌
+from std.Path use refl, ◌≡◌
+from bench.Defs use len, ins, isort
+
+len-ins : (x : ℕ) (ys : List ℕ) → len (ins x ys) ≡ suc (len ys)
+unfolding len ins
+len-ins x [] = refl
+len-ins x (y ∷ ys) = grind_qf (len-ins x ys)
+
+pub thm : (xs : List ℕ) → len (isort xs) ≡ len xs
+unfolding len isort
+thm [] = refl
+thm (x ∷ xs) = rw (len-ins x (isort xs), thm xs) refl

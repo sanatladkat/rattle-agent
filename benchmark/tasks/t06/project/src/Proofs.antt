@@ -1,0 +1,7 @@
+from Prim.Native.Nat use ℕ
+from std.List use List
+from std.Path use ◌≡◌
+from bench.Defs use len, mapl
+
+pub thm : (f : ℕ → ℕ) (xs : List ℕ) → len (mapl f xs) ≡ len xs
+thm f xs = ?todo

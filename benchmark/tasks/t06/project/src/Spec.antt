@@ -1,0 +1,8 @@
+from Prim.Native.Nat use ℕ
+from std.List use List
+from std.Path use ◌≡◌
+from bench.Defs use len, mapl
+from bench.Proofs use thm
+
+pub statement : (f : ℕ → ℕ) (xs : List ℕ) → len (mapl f xs) ≡ len xs
+statement = thm

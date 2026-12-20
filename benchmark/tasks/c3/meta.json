@@ -1,0 +1,19 @@
+{
+  "id": "c3",
+  "tier": "control",
+  "protect": [
+    "antt-project.json",
+    "src/Lib.antt",
+    "src/Defs.antt",
+    "src/Spec.antt"
+  ],
+  "statement_name": "statement",
+  "theorem_name": "thm",
+  "sha256": {
+    "antt-project.json": "95646fd0def8b56c2e19c20b186f95072097a9a3e11182c9c001ae8e25c6eecd",
+    "src/Lib.antt": "fe94e8707ed67ccb7bfa53c908a66d9462045b0a43063934bcb8e898fc404e88",
+    "src/Defs.antt": "cffb9b61fd1948759869597120f7353b092455de96d9cabfdbec503987351113",
+    "src/Spec.antt": "0c494f1b86f1a55708ae9780da46c48a9302baa7b1ec7ac630457c7e236f34f4",
+    "src/Proofs.antt": "98bea8356464101aba1bf93d63f6bdcb14199f50174f1656c099b974e3fee062"
+  }
+}

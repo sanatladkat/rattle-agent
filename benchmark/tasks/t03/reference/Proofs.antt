@@ -1,0 +1,8 @@
+from Prim.Native.Nat use ℕ
+from std.Path use refl, ◌≡◌
+from bench.Defs use Opt, none, some, getOr, mapOpt
+
+pub thm : (f : ℕ → ℕ) (d : ℕ) (o : Opt) → getOr (f d) (mapOpt f o) ≡ f (getOr d o)
+unfolding getOr mapOpt
+thm f d none = refl
+thm f d (some x) = refl

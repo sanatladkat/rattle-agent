@@ -1,0 +1,5 @@
+from std.Path use ◌≡◌
+from bench.Defs use Pt, mk, swap, sumPt
+
+pub thm : (p : Pt) → sumPt (swap p) ≡ sumPt p
+thm p = ?todo

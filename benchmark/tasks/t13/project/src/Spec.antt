@@ -1,0 +1,6 @@
+from std.Path use ◌≡◌
+from bench.Defs use Tree, rev, flat, mirror
+from bench.Proofs use thm
+
+pub statement : (t : Tree) → flat (mirror t) ≡ rev (flat t)
+statement = thm

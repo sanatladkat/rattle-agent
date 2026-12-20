@@ -1,0 +1,24 @@
+from Prim.Native.Nat use ℕ
+from std.List use List, [], ◌∷◌
+from std.Path use refl, sym, ap, ◌≡◌
+from bench.Defs use Tree, leaf, node, app, rev, flat, mirror
+
+app-nil : (xs : List ℕ) → app xs [] ≡ xs
+unfolding app
+app-nil [] = refl
+app-nil (x ∷ xs) = ap (λ r. x ∷ r) (app-nil xs)
+
+app-assoc : (xs ys zs : List ℕ) → app (app xs ys) zs ≡ app xs (app ys zs)
+unfolding app
+app-assoc [] ys zs = refl
+app-assoc (x ∷ xs) ys zs = ap (λ r. x ∷ r) (app-assoc xs ys zs)
+
+rev-app : (xs ys : List ℕ) → rev (app xs ys) ≡ app (rev ys) (rev xs)
+unfolding rev app
+rev-app [] ys = sym (app-nil (rev ys))
+rev-app (x ∷ xs) ys = rw (rev-app xs ys, app-assoc (rev ys) (rev xs) [ x ]) refl
+
+pub thm : (t : Tree) → flat (mirror t) ≡ rev (flat t)
+unfolding flat mirror rev app
+thm leaf = refl
+thm (node l x r) = rw (thm l, thm r, rev-app (flat l) (x ∷ flat r), app-assoc (rev (flat r)) [ x ] (rev (flat l))) refl

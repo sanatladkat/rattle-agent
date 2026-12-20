@@ -1,4 +1,4 @@
-import argparse, os, pathlib, sys
+import argparse, json, os, pathlib, sys
 from .agent import run_agent, Status
 from .tools import Workspace
 
@@ -35,6 +35,9 @@ def main(argv=None) -> int:
     ap.add_argument("--prompt", default=str(DEFAULT_PROMPT), help="system prompt file (run scripts/sync_skills.py first)")
     ap.add_argument("--no-run", action="store_true", help="remove the `run` tool (recommended for benchmarks)")
     ap.add_argument("--max-turns", type=int, default=40)
+    ap.add_argument("--ctx", type=int, help="the server's context window in tokens; the attempt is marked invalid "
+                    "when a prompt reaches 90%% of it")
+    ap.add_argument("--transcript", help="write every message and each turn's usage here as JSON lines")
     ap.add_argument("--step-timeout", type=float, default=600)
     a = ap.parse_args(argv)
     workdir = pathlib.Path(a.workdir).resolve()
@@ -51,8 +54,23 @@ def main(argv=None) -> int:
                        env_drop=(a.api_key_env, "RATTLE_AGENT_API_KEY"))
     except ValueError as e:
         ap.error(str(e))
-    res = run_agent(ws, prompt, task, base_url=a.base_url, api_key=os.environ.get(a.api_key_env, "none"),
-                    model=a.model, max_turns=a.max_turns, log=lambda s: print(s, file=sys.stderr))
+    tf = open(a.transcript, "w", encoding="utf-8") if a.transcript else None
+
+    def emit(rec):
+        if tf:
+            tf.write(json.dumps(rec, ensure_ascii=False) + "\n")
+            tf.flush()
+    try:
+        res = run_agent(ws, prompt, task, base_url=a.base_url, api_key=os.environ.get(a.api_key_env, "none"),
+                        model=a.model, max_turns=a.max_turns, log=lambda s: print(s, file=sys.stderr), ctx=a.ctx,
+                        on_message=lambda m: emit({"type": "message", "message": m}),
+                        on_usage=lambda turn, u: emit({"type": "usage", "turn": turn, "usage": u,
+                                                       "prompt_tokens": u.get("prompt_tokens")}))
+        emit({"type": "result", "status": res.status.value, "turns": res.turns, "last_check_rc": res.last_check_rc,
+              "detail": res.detail, "prompt_tokens": res.prompt_tokens})
+    finally:
+        if tf:
+            tf.close()
     print(f"{res.status.value} after {res.turns} turns; last checker exit: {res.last_check_rc}. {res.detail}")
     return 0 if res.status is Status.DONE else 1
 
