@@ -88,3 +88,27 @@ fn check_timeout_returns_124() {
     assert_eq!(ws.check().0, 124);
     assert!(t0.elapsed() < Duration::from_secs(5), "timeout must not wait for the child");
 }
+
+#[test]
+fn extract_variants() {
+    use rattle_agent::agent::extract_calls;
+    assert_eq!(extract_calls(r#"{"name": "check", "arguments": {}}"#), vec![("check".to_string(), json!({}))]);
+    assert_eq!(extract_calls("ok\n```json\n{\"name\":\"run\",\"parameters\":{\"command\":\"ls\"}}\n```"),
+               vec![("run".to_string(), json!({"command": "ls"}))]);
+    assert_eq!(extract_calls(r#"<tool_call>{"name":"finish","arguments":"{\"summary\":\"x\"}"}</tool_call>"#),
+               vec![("finish".to_string(), json!({"summary": "x"}))]);
+    assert!(extract_calls(r#"{"name": "rm_rf", "arguments": {}}"#).is_empty());
+    assert!(extract_calls("no json { here").is_empty());
+}
+
+#[test]
+fn loop_works_with_text_tool_calls() {
+    let (_d, ws) = setup();
+    let text = |n: &str, a: Value| json!({"content": json!({"name": n, "arguments": a}).to_string()});
+    let mut it = vec![text("finish", json!({})), text("write_file", json!({"path": "proof.txt", "content": "ok"})), text("finish", json!({}))].into_iter();
+    let mut roles: Vec<String> = vec![];
+    let mut chat = |m: &[Value], _: &Value| { roles.push(m.last().unwrap()["role"].as_str().unwrap().to_string()); Ok(it.next().unwrap()) };
+    let r = run_agent(&ws, "s", "t", 10, &mut chat, &|_| {});
+    assert_eq!(r.status, Status::Done);
+    assert!(!roles.contains(&"tool".to_string()));
+}

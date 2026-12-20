@@ -1,6 +1,7 @@
 import json, enum, dataclasses
 from . import llm
 from .tools import TOOLS, Workspace
+from .toolparse import extract_calls
 
 
 class Status(enum.Enum):
@@ -26,18 +27,23 @@ def run_agent(ws: Workspace, system_prompt: str, task: str, *, base_url, api_key
             msg = chat(base_url, api_key, model, messages, TOOLS)
         except llm.LLMError as e:
             return Result(Status.LLM_FAILED, turn, last_rc, str(e))
+        native = msg.get("tool_calls") or []
         messages.append({"role": "assistant", "content": msg.get("content") or "",
-                         **({"tool_calls": msg["tool_calls"]} if msg.get("tool_calls") else {})})
-        calls = msg.get("tool_calls") or []
+                         **({"tool_calls": native} if native else {})})
+        if native:
+            calls = []
+            for c in native:
+                try:
+                    a = json.loads(c["function"].get("arguments") or "{}")
+                except json.JSONDecodeError:
+                    a = {}
+                calls.append((c["function"]["name"], a, c.get("id", c["function"]["name"])))
+        else:  # model printed the call as text: results go back as plain user messages
+            calls = [(n, a, None) for n, a in extract_calls(msg.get("content"))]
         if not calls:
             messages.append({"role": "user", "content": "Use a tool. Call `finish` when the task is complete."})
             continue
-        for c in calls:
-            name = c["function"]["name"]
-            try:
-                args = json.loads(c["function"].get("arguments") or "{}")
-            except json.JSONDecodeError:
-                args = {}
+        for name, args, call_id in calls:
             log(f"[{turn}] {name} {str(args)[:120]}")
             if name == "finish":
                 rc, out = ws.check()
@@ -56,5 +62,8 @@ def run_agent(ws: Workspace, system_prompt: str, task: str, *, base_url, api_key
                     reply = fn(**args) if fn else f"unknown tool {name}"
                 except (ValueError, OSError, TypeError) as e:
                     reply = f"error: {e}"
-            messages.append({"role": "tool", "tool_call_id": c.get("id", name), "content": reply})
+            if call_id is not None:
+                messages.append({"role": "tool", "tool_call_id": call_id, "content": reply})
+            else:
+                messages.append({"role": "user", "content": f"[tool result: {name}]\n{reply}"})
     return Result(Status.MAX_TURNS, max_turns, last_rc, "turn limit reached")

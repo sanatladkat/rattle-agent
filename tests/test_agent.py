@@ -69,6 +69,32 @@ class T(unittest.TestCase):
         self.assertLess(time.time() - t0, 5)
 
 
+class TextCalls(unittest.TestCase):
+    def test_extract_variants(self):
+        from rattle_agent.toolparse import extract_calls
+        self.assertEqual(extract_calls('{"name": "check", "arguments": {}}'), [("check", {})])
+        self.assertEqual(extract_calls('ok\n```json\n{"name":"run","parameters":{"command":"ls"}}\n```'), [("run", {"command": "ls"})])
+        self.assertEqual(extract_calls('<tool_call>{"name":"finish","arguments":"{\\"summary\\":\\"x\\"}"}</tool_call>'), [("finish", {"summary": "x"})])
+        self.assertEqual(extract_calls('{"name": "rm_rf", "arguments": {}}'), [])
+        self.assertEqual(extract_calls("no json { here"), [])
+
+    def test_loop_works_with_text_tool_calls(self):
+        d = tempfile.TemporaryDirectory(); root = pathlib.Path(d.name)
+        (root / "proof.txt").write_text("bad")
+        ws = Workspace(root, CHECK, timeout=30)
+        text = lambda n, **a: {"content": json.dumps({"name": n, "arguments": a})}
+        seen = []
+        msgs = [text("finish"), text("write_file", path="proof.txt", content="ok"), text("finish")]
+        it = iter(msgs)
+        def chat(b, k, m, messages, tools):
+            seen.append(messages[-1]); return next(it)
+        r = run_agent(ws, "s", "t", base_url="x", api_key="k", model="m", chat=chat)
+        d.cleanup()
+        self.assertEqual(r.status, Status.DONE)
+        self.assertTrue(all(m["role"] != "tool" for m in seen))   # results returned as user messages
+        self.assertIn("[tool result: finish]", seen[1]["content"])
+
+
 class Handler(http.server.BaseHTTPRequestHandler):
     seen = {}
 
