@@ -1,4 +1,4 @@
-import json, urllib.request, urllib.error
+import json, os, urllib.request, urllib.error
 
 
 class LLMError(Exception):
@@ -7,7 +7,11 @@ class LLMError(Exception):
 
 def chat(base_url: str, api_key: str, model: str, messages: list, tools: list, timeout: float = 600) -> dict:
     """One chat-completions call. Returns the assistant message dict, plus a `usage` key (the server's token counts)."""
-    body = json.dumps({"model": model, "messages": messages, "tools": tools, "temperature": 0.2}).encode()
+    payload = {"model": model, "messages": messages, "tools": tools, "temperature": 0.2}
+    effort = os.environ.get("RATTLE_REASONING_EFFORT")      # optional: "none"/"low"/"medium"/"high" for servers that support it
+    if effort:
+        payload["reasoning_effort"] = effort
+    body = json.dumps(payload).encode()
     req = urllib.request.Request(
         base_url.rstrip("/") + "/chat/completions",
         data=body,

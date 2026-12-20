@@ -162,3 +162,10 @@ model got there.
 python -I -m unittest discover -s tests   # Python
 (cd rust && cargo test)                    # Rust (Unix: the tests use sh)
 ```
+
+**Sandboxed scoring (Docker).** `--sandbox docker` runs every checker call in a container with no network, a read-only
+root, all capabilities dropped, and only the project, the `antt` binary and the library mounted read-only. The
+library must be a dereferenced copy (`cp -rL`, symlinks would dangle in the container) and the image only needs a
+recent glibc (`python:3.12-slim` works). Example: `python scripts/score.py --task benchmark/tasks/t01 --workspace DIR
+--antt /path/antt --antt-lib /path/lib-copy --sandbox docker`. Set `RATTLE_REASONING_EFFORT=none` to switch thinking
+off on servers that support it (the setting is not recorded in transcripts, so note it in the run id).

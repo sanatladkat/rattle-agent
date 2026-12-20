@@ -202,6 +202,9 @@ def _docker_check():
     return exe
 
 
+CONTAINER_LIB = "/opt/antt/lib"     # fixed in-container path: host paths (C:\..., \\wsl$\...) cannot be a mount target
+
+
 def _checker_cmd(sandbox, antt, antt_lib, proj, args, docker_image, home):
     """Command and environment that run `antt ARGS` on the assembled project."""
     env = {"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": home, "LANG": "C.UTF-8"}
@@ -210,14 +213,14 @@ def _checker_cmd(sandbox, antt, antt_lib, proj, args, docker_image, home):
     docker = _docker_check()
     cmd = [docker, "run", "--rm", "--network", "none", "--read-only", "--cap-drop", "ALL",
            "--security-opt", "no-new-privileges", "--pids-limit", "256", "--memory", "8g",
-           "--tmpfs", "/tmp:rw,size=256m", "-e", "HOME=/tmp",
+           "--cpus", "2", "--tmpfs", "/tmp:rw,size=256m", "-e", "HOME=/tmp",
            "-v", f"{proj}:/work:ro", "-v", f"{antt}:/usr/local/bin/antt:ro",
-           "-v", f"{antt_lib}:{antt_lib}:ro", "-w", "/work", docker_image, "antt", *args]
+           "-v", f"{antt_lib}:{CONTAINER_LIB}:ro", "-w", "/work", docker_image, "antt", *args]
     return cmd, dict(os.environ)
 
 
 def score(task_dir, workspace, antt=None, antt_lib=None, sandbox="none", timeout=600.0,
-          docker_image="ubuntu:24.04", tokens=None) -> dict:
+          docker_image="python:3.12-slim", tokens=None) -> dict:
     task_dir, workspace = pathlib.Path(task_dir), pathlib.Path(workspace)
     meta = json.loads((task_dir / "meta.json").read_text(encoding="utf-8"))
     verdict = {"task": meta["id"], "passed": False, "reasons": [], "sandbox": sandbox, "checker_exit": None}
@@ -290,6 +293,12 @@ def score(task_dir, workspace, antt=None, antt_lib=None, sandbox="none", timeout
     if not antt_lib:
         raise ScoreError("antt library not found (use --antt-lib DIR or ANTT_LIB)")
     antt_lib = str(pathlib.Path(antt_lib).resolve())
+    if sandbox == "docker":      # symlinks leading outside the mounted dir dangle in the container
+        for dp, dns, fns in os.walk(antt_lib):
+            for n in dns + fns:
+                q = os.path.join(dp, n)
+                if os.path.islink(q) and not os.path.exists(q):
+                    raise ScoreError(f"antt lib has a dangling symlink ({q}); pass a dereferenced copy (cp -rL)")
 
     # ---- assemble a fresh project: pristine + allowed overlay only
     with tempfile.TemporaryDirectory(prefix="antt-score-") as tmp:
@@ -304,7 +313,8 @@ def score(task_dir, workspace, antt=None, antt_lib=None, sandbox="none", timeout
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(p, dest)
         pj = proj / "antt-project.json"
-        pj.write_text(render_project_json(pj.read_text(encoding="utf-8"), antt_lib), encoding="utf-8", newline="\n")
+        pj.write_text(render_project_json(pj.read_text(encoding="utf-8"),
+                                                            CONTAINER_LIB if sandbox == "docker" else antt_lib), encoding="utf-8", newline="\n")
         for rel, t in texts.items():
             dest = proj / rel
             dest.parent.mkdir(parents=True, exist_ok=True)
@@ -343,13 +353,15 @@ def score(task_dir, workspace, antt=None, antt_lib=None, sandbox="none", timeout
 
 
 def main(argv=None) -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")      # checker output has non-ASCII; Windows default is cp1252
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--task", required=True)
     ap.add_argument("--workspace", required=True)
     ap.add_argument("--antt")
     ap.add_argument("--antt-lib")
     ap.add_argument("--sandbox", choices=("docker", "none"), default="none")
-    ap.add_argument("--docker-image", default="ubuntu:24.04")
+    ap.add_argument("--docker-image", default="python:3.12-slim")
     ap.add_argument("--timeout", type=float, default=600.0, help="seconds for each checker run")
     ap.add_argument("--tokens", type=int, help="prompt tokens to record in the verdict")
     ap.add_argument("--json", help="write the verdict here")

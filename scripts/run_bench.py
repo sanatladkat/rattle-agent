@@ -215,7 +215,7 @@ def main(argv=None) -> int:
     ap.add_argument("--antt")
     ap.add_argument("--antt-lib")
     ap.add_argument("--sandbox", choices=("docker", "none"), default="none")
-    ap.add_argument("--docker-image", default="ubuntu:24.04")
+    ap.add_argument("--docker-image", default="python:3.12-slim")
     ap.add_argument("--prompt", type=pathlib.Path, default=DEFAULT_PROMPT)
     ap.add_argument("--run-id")
     ap.add_argument("--results-dir", type=pathlib.Path, default=RESULTS_DIR)
