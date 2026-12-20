@@ -29,7 +29,9 @@ Most coding harnesses read an `AGENTS.md` in the project root: copy `skills-cach
 x86-64 Linux, Bash 4.4+, Rust (musl target), Bazel. Bootstrapping the compiler takes 4-6 hours on 12 cores with
 32 GiB RAM. Run model-written code in a sandbox: Rattle is not security audited.
 
-## Slice 2: checker-gated agent loop
+## Slice 2: checker-gated agent loop (Python and Rust)
+
+Two implementations with the same tools, the same `finish` gate and the same flags: Python in `src/` (standard library only) and Rust in `rust/` (`ureq`, `serde_json`, `sha2`). Pick whichever fits your setup.
 
 A small loop, standard library only, for any OpenAI-compatible endpoint with tool calling
 (Ollama `http://localhost:11434/v1`, llama.cpp server, vLLM, LM Studio, or a hosted API).
@@ -45,6 +47,8 @@ python -m rattle_agent --workdir ~/proofs/demo --check "antt check src" \
   --base-url http://localhost:11434/v1 --model qwen2.5-coder:32b
 ```
 
+Rust: `cd rust && cargo build --release`, then run `target/release/rattle-agent` with the same flags.
+
 Settings can also come from `RATTLE_AGENT_BASE_URL`, `RATTLE_AGENT_MODEL` and `RATTLE_AGENT_API_KEY`.
 For Rattle crates use `--check "bazel build //PKG:NAME"`. The `run` tool executes model-chosen shell
 commands, so use a container or WSL, never your main account.
@@ -52,5 +56,6 @@ commands, so use a container or WSL, never your main account.
 ## Tests
 
 ```sh
-python -I -m unittest discover -s tests
+python -I -m unittest discover -s tests   # Python
+(cd rust && cargo test)                    # Rust (Unix: the tests use sh)
 ```

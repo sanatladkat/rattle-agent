@@ -1,4 +1,4 @@
-import hashlib, pathlib, subprocess
+import hashlib, os, pathlib, signal, subprocess
 
 MAX_OUT = 8000
 
@@ -60,12 +60,19 @@ class Workspace:
         return f"wrote {len(content)} chars to {path}"
 
     def _shell(self, cmd: str) -> tuple[int, str]:
+        posix = os.name == "posix"
+        proc = subprocess.Popen(cmd, shell=True, cwd=self.root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                text=True, errors="replace", start_new_session=posix)
         try:
-            r = subprocess.run(cmd, shell=True, cwd=self.root, capture_output=True, text=True,
-                               errors="replace", timeout=self.timeout)
+            out, _ = proc.communicate(timeout=self.timeout)
         except subprocess.TimeoutExpired:
+            if posix:
+                os.killpg(proc.pid, signal.SIGKILL)  # the shell and everything it started
+            else:  # Windows: kill the whole process tree
+                subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True)
+            proc.communicate()
             return 124, f"timed out after {self.timeout}s"
-        return r.returncode, _clip((r.stdout or "") + (r.stderr or ""))
+        return proc.returncode, _clip(out or "")
 
     def run(self, command: str) -> str:
         rc, out = self._shell(command)

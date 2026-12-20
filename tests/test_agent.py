@@ -61,9 +61,12 @@ class T(unittest.TestCase):
         r = run_agent(self.ws, "s", "t", base_url="x", api_key="k", model="m", chat=boom)
         self.assertEqual(r.status, Status.LLM_FAILED)
 
-    def test_check_timeout_returns_124(self):
-        ws = Workspace(self.root, f'"{sys.executable}" -c "import time;time.sleep(5)"', timeout=0.5)
+    def test_check_timeout_returns_124_quickly(self):
+        import time
+        ws = Workspace(self.root, f'"{sys.executable}" -c "import time;time.sleep(30)"', timeout=0.5)
+        t0 = time.time()
         self.assertEqual(ws.check()[0], 124)
+        self.assertLess(time.time() - t0, 5)
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
