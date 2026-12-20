@@ -4,6 +4,17 @@ use std::{env, path::PathBuf, process::exit, time::Duration};
 const USAGE: &str = "usage: rattle-agent --workdir DIR --check CMD (--task TEXT | --task-file FILE) \
 [--protect FILE]... [--model M] [--base-url URL] [--api-key-env VAR] [--prompt FILE] [--max-turns N] [--step-timeout SECS]";
 
+fn session_note(check: &str, protect: &[String]) -> String {
+    let mut s = format!("\n---\n## This session\n- The `check` tool runs this command in the workspace: `{check}`.\n\
+- Use `check` to run the checker and read its output. `run` is only for grep, ls, cat and similar; the checker may not be installed where `run` executes.\n\
+- Call `finish` only after `check` exits 0.\n");
+    if !protect.is_empty() {
+        let list: Vec<String> = protect.iter().map(|p| format!("`{p}`")).collect();
+        s.push_str(&format!("- Files you must not edit (they hold the specification): {}\n", list.join(", ")));
+    }
+    s
+}
+
 fn main() {
     let mut a = env::args().skip(1);
     let (mut workdir, mut check, mut task, mut task_file) = (None, None, None, None);
@@ -36,7 +47,8 @@ fn main() {
         (None, Some(f)) => std::fs::read_to_string(&f).unwrap_or_else(|e| { eprintln!("{f}: {e}"); exit(2) }),
         _ => { eprintln!("give exactly one of --task / --task-file\n{USAGE}"); exit(2) }
     };
-    let system = std::fs::read_to_string(&prompt).unwrap_or_else(|e| { eprintln!("{prompt}: {e} (run scripts/sync_skills.py first)"); exit(2) });
+    let mut system = std::fs::read_to_string(&prompt).unwrap_or_else(|e| { eprintln!("{prompt}: {e} (run scripts/sync_skills.py first)"); exit(2) });
+    system.push_str(&session_note(&check, &protect));
     let ws = Workspace::new(&PathBuf::from(&workdir), &check, &protect, Duration::from_secs_f64(step_timeout))
         .unwrap_or_else(|e| { eprintln!("workdir/protect: {e}"); exit(2) });
     let key = env::var(&key_env).unwrap_or_else(|_| "none".into());

@@ -16,9 +16,21 @@ often. Follow the two guides below this section (they are the upstream authors' 
    or an axiom needs the user's approval. Never add an axiom, `sorry`-style hole or unproved assumption
    without saying so plainly.
 6. **Search long documents by heading** (`grep -n '^#'`) and read only the section you need.
-7. Only x86-64 Linux is supported. Run builds in a sandbox or container: Rattle is not security audited.
+7. Only x86-64 Linux is supported. Run builds in a sandbox or container with only the workspace mounted and no
+   network: Rattle is not security audited. The `run` tool (when offered) executes shell commands you choose; use it
+   only for reading and searching. If this session has no `run` tool, use `check` for everything else.
+8. Never edit the files you were told are protected.
 
 ## Tools you need
 
 A shell, file read/write, and `grep`. The upstream guides use Bazel (`bazel run //PKG:NAME.dev`,
 `bazel build`) for Rattle and `cargo build --release -p antt` for the AnTT checker.
+
+## Operator notes for the rattle-agent loop
+
+The `run` tool executes model-chosen shell commands with the operator's privileges. Operators: pass `--no-run` for
+benchmarks (the tool is removed), and otherwise run the loop in a container that mounts only the workspace and has no
+network, never on a main account. Other flags: `--protect FILE` (existing regular file the model may not change;
+every file the checker reads must be protected or live outside the workspace), `--api-key-env NAME` (this variable is
+removed from the environment of commands the model starts) and `--prompt FILE` (must not be inside `--workdir`).
+The checker's first word is resolved outside the workspace at startup. See `README.md` for the full list.

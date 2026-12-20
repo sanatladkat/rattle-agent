@@ -69,11 +69,22 @@ class T(unittest.TestCase):
         self.assertLess(time.time() - t0, 5)
 
 
+class Note(unittest.TestCase):
+    def test_session_note_names_command_and_protected_files(self):
+        from rattle_agent.cli import session_note
+        n = session_note("antt check src", ["src/Spec.antt"])
+        self.assertIn("`antt check src`", n)
+        self.assertIn("`src/Spec.antt`", n)
+        self.assertIn("Use `check`", n)
+
+
 class TextCalls(unittest.TestCase):
     def test_extract_variants(self):
         from rattle_agent.toolparse import extract_calls
         self.assertEqual(extract_calls('{"name": "check", "arguments": {}}'), [("check", {})])
-        self.assertEqual(extract_calls('ok\n```json\n{"name":"run","parameters":{"command":"ls"}}\n```'), [("run", {"command": "ls"})])
+        # R6: prose around the JSON now disqualifies the message; the fenced call alone is still accepted.
+        self.assertEqual(extract_calls('ok\n```json\n{"name":"run","parameters":{"command":"ls"}}\n```'), [])
+        self.assertEqual(extract_calls('```json\n{"name":"run","parameters":{"command":"ls"}}\n```'), [("run", {"command": "ls"})])
         self.assertEqual(extract_calls('<tool_call>{"name":"finish","arguments":"{\\"summary\\":\\"x\\"}"}</tool_call>'), [("finish", {"summary": "x"})])
         self.assertEqual(extract_calls('{"name": "rm_rf", "arguments": {}}'), [])
         self.assertEqual(extract_calls("no json { here"), [])

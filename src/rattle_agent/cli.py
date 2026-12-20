@@ -2,7 +2,23 @@ import argparse, os, pathlib, sys
 from .agent import run_agent, Status
 from .tools import Workspace
 
-DEFAULT_PROMPT = pathlib.Path("skills-cache/prompt/all.md")
+# Resolved against the repo root (the parent of src/), never the current directory: a workspace must not
+# be able to supply the system prompt by happening to contain skills-cache/prompt/all.md.
+REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
+DEFAULT_PROMPT = REPO_ROOT / "skills-cache" / "prompt" / "all.md"
+
+
+def session_note(check_cmd: str, protect: list[str], no_run: bool = False) -> str:
+    """Runtime facts the model cannot guess: what `check` runs, and what is off limits."""
+    lines = ["", "---", "## This session",
+             f"- The `check` tool runs this command in the workspace: `{check_cmd}`.",
+             "- Use `check` to run the checker and read its output. "
+             + ("There is no `run` tool in this session." if no_run else
+                "`run` is only for grep, ls, cat and similar; the checker may not be installed where `run` executes."),
+             "- Call `finish` only after `check` exits 0."]
+    if protect:
+        lines.append("- Files you must not edit (they hold the specification): " + ", ".join(f"`{p}`" for p in protect))
+    return "\n".join(lines) + "\n"
 
 
 def main(argv=None) -> int:
@@ -17,12 +33,24 @@ def main(argv=None) -> int:
     ap.add_argument("--base-url", default=os.environ.get("RATTLE_AGENT_BASE_URL", "http://localhost:11434/v1"))
     ap.add_argument("--api-key-env", default="RATTLE_AGENT_API_KEY", help="env var holding the key (local servers: unset is fine)")
     ap.add_argument("--prompt", default=str(DEFAULT_PROMPT), help="system prompt file (run scripts/sync_skills.py first)")
+    ap.add_argument("--no-run", action="store_true", help="remove the `run` tool (recommended for benchmarks)")
     ap.add_argument("--max-turns", type=int, default=40)
     ap.add_argument("--step-timeout", type=float, default=600)
     a = ap.parse_args(argv)
+    workdir = pathlib.Path(a.workdir).resolve()
+    prompt_path = pathlib.Path(a.prompt).resolve()
+    if prompt_path == workdir or workdir in prompt_path.parents:
+        ap.error(f"--prompt {a.prompt} is inside --workdir; the model could edit its own instructions")
     task = a.task or pathlib.Path(a.task_file).read_text(encoding="utf-8")
-    prompt = pathlib.Path(a.prompt).read_text(encoding="utf-8")
-    ws = Workspace(a.workdir, a.check, a.protect, a.step_timeout)
+    try:
+        prompt = prompt_path.read_text(encoding="utf-8") + session_note(a.check, a.protect, a.no_run)
+    except OSError as e:
+        ap.error(f"cannot read --prompt: {e}")
+    try:
+        ws = Workspace(workdir, a.check, a.protect, a.step_timeout, allow_run=not a.no_run,
+                       env_drop=(a.api_key_env, "RATTLE_AGENT_API_KEY"))
+    except ValueError as e:
+        ap.error(str(e))
     res = run_agent(ws, prompt, task, base_url=a.base_url, api_key=os.environ.get(a.api_key_env, "none"),
                     model=a.model, max_turns=a.max_turns, log=lambda s: print(s, file=sys.stderr))
     print(f"{res.status.value} after {res.turns} turns; last checker exit: {res.last_check_rc}. {res.detail}")

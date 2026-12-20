@@ -17,5 +17,10 @@ class T(unittest.TestCase):
         self.assertLess(out.index("A body"), out.index("R body"))
         self.assertNotIn("name:", out)
 
+    def test_build_all_subset(self):
+        out = s.build_all("# Agents", {"antt": "A body", "rattle": "R body"}, ("antt",))
+        self.assertIn("A body", out)
+        self.assertNotIn("R body", out)
+
 if __name__ == "__main__":
     unittest.main()

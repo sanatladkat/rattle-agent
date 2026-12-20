@@ -1,6 +1,7 @@
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::io::Read;
+use std::sync::{mpsc, Arc, Mutex};
 use std::path::{Component, Path, PathBuf};
 #[cfg(unix)]
 use std::os::unix::process::CommandExt;
@@ -8,6 +9,9 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 const MAX_OUT: usize = 8000;
+/// How long to wait for the output readers once the child has exited or been killed. A background
+/// process that inherited the pipes keeps them open; after this we give up and use what was read.
+const READER_GRACE: Duration = Duration::from_secs(2);
 
 pub fn tool_schemas() -> Value {
     let f = |name: &str, desc: &str, props: Value, req: Value| {
@@ -45,6 +49,36 @@ fn digest(p: &Path) -> String {
     }
 }
 
+struct Reader {
+    buf: Arc<Mutex<Vec<u8>>>,
+    done: mpsc::Receiver<()>,
+}
+
+impl Reader {
+    /// Wait up to `grace` for end-of-file, then return whatever has been read so far.
+    fn wait(&self, grace: Duration) -> Vec<u8> {
+        let _ = self.done.recv_timeout(grace);
+        self.buf.lock().map(|b| b.clone()).unwrap_or_default()
+    }
+}
+
+fn spawn_reader<R: Read + Send + 'static>(mut r: R) -> Reader {
+    let buf = Arc::new(Mutex::new(Vec::new()));
+    let (tx, done) = mpsc::channel();
+    let b = Arc::clone(&buf);
+    std::thread::spawn(move || {
+        let mut chunk = [0u8; 8192];
+        loop {
+            match r.read(&mut chunk) {
+                Ok(0) | Err(_) => break,
+                Ok(n) => { if let Ok(mut g) = b.lock() { g.extend_from_slice(&chunk[..n]); } }
+            }
+        }
+        let _ = tx.send(());
+    });
+    Reader { buf, done }
+}
+
 pub struct Workspace {
     root: PathBuf,
     check_cmd: String,
@@ -73,8 +107,20 @@ impl Workspace {
                 _ => return Err(format!("path escapes workspace: {rel}")),
             }
         }
-        // Follow symlinks for anything that exists, then re-check containment.
-        let real = if out.exists() { out.canonicalize().map_err(|e| e.to_string())? } else { out.clone() };
+        // Canonicalize the deepest ancestor that exists (following symlinks), re-append the not-yet-existing
+        // tail, then check containment. A dangling symlink counts as existing and cannot be resolved: refuse.
+        let mut base = out.clone();
+        let mut tail: Vec<std::ffi::OsString> = Vec::new();
+        while base.symlink_metadata().is_err() {
+            match (base.file_name().map(|n| n.to_os_string()), base.parent().map(|p| p.to_path_buf())) {
+                (Some(n), Some(p)) => { tail.push(n); base = p; }
+                _ => return Err(format!("path escapes workspace: {rel}")),
+            }
+        }
+        let mut real = base.canonicalize().map_err(|_| format!("path escapes workspace: {rel}"))?;
+        for n in tail.iter().rev() {
+            real.push(n);
+        }
         if !real.starts_with(&self.root) {
             return Err(format!("path escapes workspace: {rel}"));
         }
@@ -113,8 +159,8 @@ impl Workspace {
         };
         let mut so = child.stdout.take().unwrap();
         let mut se = child.stderr.take().unwrap();
-        let t1 = std::thread::spawn(move || { let mut b = Vec::new(); let _ = so.read_to_end(&mut b); b });
-        let t2 = std::thread::spawn(move || { let mut b = Vec::new(); let _ = se.read_to_end(&mut b); b });
+        let r1 = spawn_reader(so);
+        let r2 = spawn_reader(se);
         let start = Instant::now();
         let code = loop {
             match child.try_wait() {
@@ -124,15 +170,15 @@ impl Workspace {
                     let _ = Command::new("kill").args(["-KILL", &format!("-{}", child.id())]).status();
                     let _ = child.kill();
                     let _ = child.wait();
-                    let _ = (t1.join(), t2.join());
+                    let _ = (r1.wait(READER_GRACE), r2.wait(READER_GRACE));
                     return (124, format!("timed out after {}s", self.timeout.as_secs_f32()));
                 }
                 Ok(None) => std::thread::sleep(Duration::from_millis(20)),
                 Err(e) => return (-1, e.to_string()),
             }
         };
-        let mut out = String::from_utf8_lossy(&t1.join().unwrap_or_default()).into_owned();
-        out.push_str(&String::from_utf8_lossy(&t2.join().unwrap_or_default()));
+        let mut out = String::from_utf8_lossy(&r1.wait(READER_GRACE)).into_owned();
+        out.push_str(&String::from_utf8_lossy(&r2.wait(READER_GRACE)));
         (code, clip(out))
     }
 
@@ -143,5 +189,55 @@ impl Workspace {
 
     pub fn check(&self) -> (i32, String) {
         self.shell(&self.check_cmd)
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    fn tmp(tag: &str) -> PathBuf {
+        let p = std::env::temp_dir().join(format!("ra-tools-{}-{tag}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&p);
+        std::fs::create_dir_all(&p).unwrap();
+        p
+    }
+
+    #[test]
+    fn new_file_under_symlinked_dir_that_leaves_workspace_is_refused() {
+        let base = tmp("sym");
+        let (root, outside) = (base.join("ws"), base.join("outside"));
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::create_dir_all(&outside).unwrap();
+        std::os::unix::fs::symlink(&outside, root.join("link")).unwrap();
+        let ws = Workspace::new(&root, "true", &[], Duration::from_secs(5)).unwrap();
+        assert!(ws.write_file("link/new/deep.txt", "x").is_err());
+        assert!(!outside.join("new").exists());
+        assert!(ws.write_file("fresh/dir/ok.txt", "x").is_ok());
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn dangling_symlink_out_of_workspace_is_refused() {
+        let base = tmp("dangle");
+        let (root, outside) = (base.join("ws"), base.join("outside"));
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::create_dir_all(&outside).unwrap();
+        std::os::unix::fs::symlink(outside.join("not-yet"), root.join("dl")).unwrap();
+        let ws = Workspace::new(&root, "true", &[], Duration::from_secs(5)).unwrap();
+        assert!(ws.write_file("dl", "x").is_err());
+        assert!(!outside.join("not-yet").exists());
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn background_process_holding_the_pipe_cannot_hang_the_agent() {
+        let root = tmp("bg");
+        let ws = Workspace::new(&root, "true", &[], Duration::from_secs(30)).unwrap();
+        let t0 = Instant::now();
+        let out = ws.run("sleep 20 & echo started");
+        assert!(t0.elapsed() < Duration::from_secs(10), "run blocked on the background reader");
+        assert!(out.contains("started"), "{out}");
+        let _ = std::fs::remove_dir_all(&root);
     }
 }
