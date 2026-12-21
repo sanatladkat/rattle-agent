@@ -10,16 +10,7 @@ guidance into a small agent loop that works with **any model that speaks the Ope
 llama.cpp, vLLM, LM Studio, or a hosted endpoint. It also includes a benchmark that measures how well a given model
 does.
 
-```
-                 ┌──────────────────────────────────────────────┐
-  your model ──▶ │  read_file · write_file · check · finish     │
- (any endpoint)  └───────────────┬──────────────────────────────┘
-                                 │ finish?
-                                 ▼
-                 run the real checker ── exit 0 and spec files unchanged? ──▶ accepted
-                                 │
-                                 └── otherwise ──▶ the model keeps working
-```
+<p align="center"><img src="docs/img/loop.svg" alt="The model calls tools; finish runs the real checker, which accepts on exit 0 or sends the output back to the model" width="860"></p>
 
 The model proposes edits. **The checker decides.** A model cannot declare itself done: when it calls `finish`, the
 loop runs the real checker and accepts only if it exits 0 and the protected spec files are byte-identical to the
@@ -77,6 +68,8 @@ re-scored in the Docker sandbox and matched.
 | qwen3.5:9b | pack + mistakes sheet | 11 / 52 (all on tasks the sheet was built from; 0 on unseen ones) |
 | qwen3.5:4b | one-line prompt, no pack | 0 / 52 |
 | qwen3.5:4b | with pack | 1 / 46 |
+
+<p align="center"><img src="docs/img/results.svg" alt="Bar chart of measured pass rates" width="860"></p>
 
 Plainly:
 

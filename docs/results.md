@@ -15,6 +15,8 @@ A first look at how small, free, local models do on AnTT proof tasks with this l
 
 ## Full runs
 
+![Pass rates](img/results.svg)
+
 | Model | Prompt | Passed / valid | Invalid |
 |---|---|---|---|
 | qwen3.5:9b | pack | 6 / 53 | 1 |
